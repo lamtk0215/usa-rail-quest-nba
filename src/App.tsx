@@ -46,30 +46,6 @@ export default function App() {
     return calculateFinalScores(game);
   }, [game]);
 
-  // Save finished game to history automatically
-  useEffect(() => {
-    if (game?.isFinished && finalScores.length > 0) {
-      const winner = finalScores[0];
-      const entry: GameHistoryEntry = {
-        id: game.id,
-        date: Date.now(),
-        winnerName: winner.name,
-        winnerColor: winner.colorHex,
-        winnerScore: winner.totalScore,
-        players: finalScores.map((s) => ({
-          name: s.name,
-          colorHex: s.colorHex,
-          score: s.totalScore,
-        })),
-        turns: game.turnNumber,
-      };
-      const updated = saveGameToHistory(entry);
-      setHistory(updated);
-      saveCurrentGame(null);
-      setScreen('results');
-    }
-  }, [game?.isFinished, game?.id, game?.turnNumber, finalScores]);
-
   const handleStartNewGame = (playersInput: PlayerSetupInput[]) => {
     const newGame = createNewGame(playersInput);
     setGame(newGame);
@@ -89,7 +65,32 @@ export default function App() {
   };
 
   const updateGame = (updater: (prev: GameState) => GameState) => {
-    setGame((prev) => (prev ? updater(prev) : prev));
+    if (!game) return;
+    const next = updater(game);
+    setGame(next);
+    if (next.isFinished && !game.isFinished) {
+      const scores = calculateFinalScores(next);
+      if (scores.length > 0) {
+        const winner = scores[0];
+        const entry: GameHistoryEntry = {
+          id: next.id,
+          date: Date.now(),
+          winnerName: winner.name,
+          winnerColor: winner.colorHex,
+          winnerScore: winner.totalScore,
+          players: scores.map((s) => ({
+            name: s.name,
+            colorHex: s.colorHex,
+            score: s.totalScore,
+          })),
+          turns: next.turnNumber,
+        };
+        const updated = saveGameToHistory(entry);
+        setHistory(updated);
+      }
+      saveCurrentGame(null);
+      setScreen('results');
+    }
   };
 
   const handleFinishEarly = () => {
