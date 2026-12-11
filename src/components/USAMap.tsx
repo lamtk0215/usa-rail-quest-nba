@@ -19,6 +19,7 @@ interface USAMapProps {
   canAct: boolean;
   selectedRouteId: string | null;
   highlightedCities: string[];
+  highlightedRouteIds?: string[];
   onSelectRoute: (route: Route) => void;
 }
 
@@ -52,6 +53,7 @@ export const USAMap: React.FC<USAMapProps> = ({
   canAct,
   selectedRouteId,
   highlightedCities,
+  highlightedRouteIds = [],
   onSelectRoute,
 }) => {
   const [zoom, setZoom] = useState(1);
@@ -67,6 +69,11 @@ export const USAMap: React.FC<USAMapProps> = ({
   }, [players]);
 
   const highlightSet = useMemo(() => new Set(highlightedCities), [highlightedCities]);
+  const highlightedRouteSet = useMemo(
+    () => new Set(highlightedRouteIds),
+    [highlightedRouteIds]
+  );
+  const hasRouteFilter = highlightedRouteSet.size > 0;
 
   const handleZoomIn = () => setZoom((z) => Math.min(2.6, +(z + 0.3).toFixed(2)));
   const handleZoomOut = () => {
@@ -260,12 +267,15 @@ export const USAMap: React.FC<USAMapProps> = ({
             const ownerId = claimedRoutes[route.id];
             const isClaimed = Boolean(ownerId);
             const isSelected = selectedRouteId === route.id;
+            const isCardSuggested = !isClaimed && highlightedRouteSet.has(route.id);
             const claimable =
               canAct && !isClaimed && canClaimRoute(currentPlayer, route, claimedRoutes);
 
             const strokeColor = isClaimed
               ? playerColorById[ownerId] ?? '#f59e0b'
               : ROUTE_COLOR_HEX[route.color];
+
+            const dimUnmatched = hasRouteFilter && !isClaimed && !isCardSuggested && !isSelected;
 
             return (
               <g
@@ -276,18 +286,25 @@ export const USAMap: React.FC<USAMapProps> = ({
                   onSelectRoute(route);
                 }}
                 className="cursor-pointer group"
+                opacity={dimUnmatched ? 0.28 : 1}
               >
                 {/* Invisible wider hit target for touch */}
-                <path d={path} fill="none" stroke="transparent" strokeWidth="18" />
+                <path d={path} fill="none" stroke="transparent" strokeWidth="20" />
 
-                {/* Selection or claimable outer glow */}
-                {(isSelected || claimable) && !isClaimed && (
+                {/* Selection, card-hint, or claimable outer glow */}
+                {(isSelected || isCardSuggested || claimable) && !isClaimed && (
                   <path
                     d={path}
                     fill="none"
-                    stroke={isSelected ? '#fbbf24' : '#38bdf8'}
-                    strokeWidth={isSelected ? 10 : 7}
-                    strokeOpacity={isSelected ? 0.55 : 0.25}
+                    stroke={
+                      isSelected
+                        ? '#fbbf24'
+                        : isCardSuggested
+                        ? '#facc15'
+                        : '#38bdf8'
+                    }
+                    strokeWidth={isSelected ? 11 : isCardSuggested ? 10 : 7}
+                    strokeOpacity={isSelected ? 0.65 : isCardSuggested ? 0.55 : 0.25}
                     strokeLinecap="round"
                   />
                 )}
@@ -297,9 +314,9 @@ export const USAMap: React.FC<USAMapProps> = ({
                   d={path}
                   fill="none"
                   stroke="#020617"
-                  strokeWidth={isClaimed ? 7.5 : 5.5}
+                  strokeWidth={isClaimed ? 7.5 : isCardSuggested ? 6.5 : 5.5}
                   strokeLinecap="round"
-                  opacity={isClaimed ? 0.95 : 0.75}
+                  opacity={isClaimed ? 0.95 : 0.8}
                 />
 
                 {/* Main track line */}
@@ -307,10 +324,10 @@ export const USAMap: React.FC<USAMapProps> = ({
                   d={path}
                   fill="none"
                   stroke={strokeColor}
-                  strokeWidth={isClaimed ? 5 : 3.2}
+                  strokeWidth={isClaimed ? 5 : isCardSuggested ? 4.2 : 3.2}
                   strokeDasharray={isClaimed ? 'none' : '8 5'}
                   strokeLinecap="round"
-                  opacity={isClaimed ? 1 : claimable ? 0.95 : 0.6}
+                  opacity={isClaimed ? 1 : isCardSuggested || claimable ? 1 : 0.65}
                 />
 
                 {/* Train sleepers on claimed routes */}
@@ -329,17 +346,17 @@ export const USAMap: React.FC<USAMapProps> = ({
                 {!isClaimed && (
                   <g transform={`translate(${midX}, ${midY})`}>
                     <circle
-                      r={isSelected ? 10 : 8.5}
-                      fill="#0f172a"
-                      stroke={isSelected ? '#fbbf24' : strokeColor}
-                      strokeWidth={isSelected ? 2.2 : 1.5}
+                      r={isSelected || isCardSuggested ? 10.5 : 8.5}
+                      fill={isCardSuggested ? '#facc15' : '#0f172a'}
+                      stroke={isSelected ? '#fbbf24' : isCardSuggested ? '#0f172a' : strokeColor}
+                      strokeWidth={isSelected || isCardSuggested ? 2.2 : 1.5}
                     />
                     <text
                       y="3.5"
                       textAnchor="middle"
-                      fill="#f8fafc"
+                      fill={isCardSuggested ? '#0f172a' : '#f8fafc'}
                       fontSize="9.5"
-                      fontWeight="700"
+                      fontWeight="800"
                     >
                       {route.length}
                     </text>
